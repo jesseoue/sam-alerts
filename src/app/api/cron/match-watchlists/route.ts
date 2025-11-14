@@ -35,7 +35,7 @@ export async function POST(req: Request) {
         eq(watchlists.isActive, true),
         or(
           // Never checked
-          eq(watchlists.lastCheckedAt, null),
+          isNull(watchlists.lastCheckedAt),
           // Immediate: > 1 hour ago
           and(
             eq(watchlists.notificationFrequency, "immediate"),

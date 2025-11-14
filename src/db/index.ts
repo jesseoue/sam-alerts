@@ -70,7 +70,32 @@ export async function getOrCreateUserAndOrg() {
       name: `${clerkUser.firstName || "User"}'s Organization`,
       slug: orgSlug,
     })
+    .onConflictDoNothing({ target: schema.organizations.slug })
     .returning();
+
+  // If organization wasn't created due to conflict, try to fetch existing one
+  if (!organization) {
+    const existingOrg = await db.query.organizationMembers.findFirst({
+      where: eq(schema.organizationMembers.userId, user.id),
+      with: {
+        organization: {
+          with: {
+            subscription: true,
+          },
+        },
+      },
+    });
+
+    if (existingOrg) {
+      return {
+        user,
+        organization: existingOrg.organization,
+        subscription: existingOrg.organization.subscription!,
+      };
+    }
+
+    throw new Error("Failed to create or find organization");
+  }
 
   // Create organization membership
   await db.insert(schema.organizationMembers).values({

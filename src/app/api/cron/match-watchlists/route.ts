@@ -9,7 +9,7 @@ import {
 } from "@/db/schema";
 import { buildWatchlistSqlFilter } from "@/lib/sam";
 import { subDays, subHours, subWeeks } from "date-fns";
-import { and, eq, gte, lt, notExists, or } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, notExists, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {

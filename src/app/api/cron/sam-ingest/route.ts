@@ -17,11 +17,15 @@ export async function POST(req: Request) {
 
     console.log("Starting SAM.gov ingest job...");
 
-    // Fetch opportunities from last 24 hours
-    const fromDate = subDays(new Date(), 1);
+    // Check for days parameter in request body for seeding
+    const body = await req.json().catch(() => ({ days: 1 }));
+    const daysToFetch = body.days || 1;
+
+    // Fetch opportunities from specified days (default 1 day)
+    const fromDate = subDays(new Date(), daysToFetch);
     const toDate = new Date();
 
-    console.log(`Fetching opportunities from ${fromDate} to ${toDate}`);
+    console.log(`Fetching opportunities from ${fromDate} to ${toDate} (${daysToFetch} days)`);
 
     const samOpportunities = await fetchSamOpportunities(fromDate, toDate);
 

@@ -3,10 +3,16 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 const isProtectedRoute = createRouteMatcher([
   "/dashboard(.*)",
   "/api/watchlists(.*)",
-  "/api/cron(.*)",
 ]);
 
+const isCronRoute = createRouteMatcher(["/api/cron(.*)"]);
+
 export default clerkMiddleware(async (auth, req) => {
+  // Skip Clerk auth for cron routes (they use CRON_SECRET instead)
+  if (isCronRoute(req)) {
+    return;
+  }
+
   if (isProtectedRoute(req)) {
     await auth.protect();
   }

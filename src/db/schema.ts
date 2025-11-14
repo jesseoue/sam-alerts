@@ -133,6 +133,8 @@ export const opportunities = pgTable("opportunities", {
   uiLink: text("ui_link"),
   descriptionUrl: text("description_url"),
   raw: jsonb("raw"),
+  aiInsights: jsonb("ai_insights"),
+  aiAnalyzedAt: timestamp("ai_analyzed_at"),
   firstSeenAt: timestamp("first_seen_at").defaultNow().notNull(),
   lastSeenAt: timestamp("last_seen_at").defaultNow().notNull(),
 });

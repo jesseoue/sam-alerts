@@ -12,6 +12,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { Badge } from "@/components/ui/badge";
 import type { User as DbUser, Organization, Subscription } from "@/db/schema";
 import { UserButton } from "@clerk/nextjs";
 import { AlertCircle, Building, Home, List, User } from "lucide-react";
@@ -89,13 +90,20 @@ export function AppSidebar({ user, organization, subscription }: AppSidebarProps
           <SidebarGroupLabel>Subscription</SidebarGroupLabel>
           <SidebarGroupContent>
             <div className="px-3 py-2 text-sm">
-              <p className="font-medium capitalize">{subscription.plan} Plan</p>
+              <div className="flex items-center gap-2">
+                <p className="font-medium capitalize">{subscription.plan} Plan</p>
+                {subscription.status === "trialing" && (
+                  <Badge variant="secondary" className="text-xs">Trial</Badge>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {subscription.maxWatchlists} watchlists max
+                {subscription.maxWatchlists} watchlists • {subscription.maxDailyAlerts} daily alerts
               </p>
-              <p className="text-xs text-muted-foreground">
-                {subscription.maxDailyAlerts} daily alerts
-              </p>
+              {subscription.status === "trialing" && subscription.currentPeriodEnd && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Trial ends {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                </p>
+              )}
             </div>
           </SidebarGroupContent>
         </SidebarGroup>

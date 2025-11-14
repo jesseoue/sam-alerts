@@ -1,15 +1,22 @@
+import { OpportunitiesTable } from "@/components/opportunities-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { db, getOrCreateUserAndOrg } from "@/db";
-import { usageEvents, userOpportunityNotifications, watchlists } from "@/db/schema";
+import { opportunities, usageEvents, userOpportunityNotifications, watchlists } from "@/db/schema";
 import { subDays } from "date-fns";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 
 export default async function DashboardPage() {
   const { organization } = await getOrCreateUserAndOrg();
+
+  // Get subscription plan
+  const subscription = await db.query.subscriptions.findFirst({
+    where: (subscriptions, { eq }) => eq(subscriptions.organizationId, organization.id),
+  });
+  const isFreePlan = !subscription || subscription.plan === "free";
 
   // Get total active watchlists
   const totalWatchlists = await db
@@ -56,9 +63,38 @@ export default async function DashboardPage() {
     limit: 5,
   });
 
+  // Get total opportunities matched (all time)
+  const totalOpportunitiesMatched = await db
+    .select({ count: sql<number>`count(distinct ${userOpportunityNotifications.noticeId})` })
+    .from(userOpportunityNotifications)
+    .where(eq(userOpportunityNotifications.organizationId, organization.id));
+
+  // Get recent opportunities (all active opportunities, not just matched ones)
+  const recentOpportunities = await db
+    .select({
+      noticeId: opportunities.noticeId,
+      title: opportunities.title,
+      solicitationNumber: opportunities.solicitationNumber,
+      postedDate: opportunities.postedDate,
+      type: opportunities.type,
+      department: opportunities.department,
+      placeState: opportunities.placeState,
+      naicsCode: opportunities.naicsCode,
+      setAside: opportunities.setAside,
+      uiLink: opportunities.uiLink,
+      firstSeenAt: opportunities.firstSeenAt,
+      aiInsights: opportunities.aiInsights,
+      aiAnalyzedAt: opportunities.aiAnalyzedAt,
+    })
+    .from(opportunities)
+    .where(eq(opportunities.active, true))
+    .orderBy(desc(opportunities.firstSeenAt))
+    .limit(20);
+
   const watchlistCount = Number(totalWatchlists[0]?.count || 0);
   const matchCount = Number(recentMatches[0]?.count || 0);
   const emailCount = Number(emailsSent[0]?.count || 0);
+  const totalMatchedCount = Number(totalOpportunitiesMatched[0]?.count || 0);
 
   return (
     <div className="space-y-6">
@@ -78,7 +114,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Active Watchlists</CardTitle>
@@ -93,12 +129,24 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Opportunities (7d)</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Opportunities</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalMatchedCount}</div>
+            <p className="text-xs text-muted-foreground">
+              All time matched opportunities
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">New Matches (7d)</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{matchCount}</div>
             <p className="text-xs text-muted-foreground">
-              New matches in the last 7 days
+              Opportunities in the last 7 days
             </p>
           </CardContent>
         </Card>
@@ -115,6 +163,15 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Recent Opportunities Table */}
+      <OpportunitiesTable
+        opportunities={recentOpportunities.map(opp => ({
+          ...opp,
+          aiInsights: opp.aiInsights as any,
+        }))}
+        isFreePlan={isFreePlan}
+      />
 
       {/* Recent Watchlists */}
       <Card>

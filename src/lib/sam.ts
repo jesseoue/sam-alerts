@@ -99,7 +99,7 @@ export async function fetchSamOpportunities(
   toDate: Date,
   extraParams?: Record<string, string>
 ): Promise<SamOpportunity[]> {
-  const apiKey = process.env.SAM_API_KEY;
+  const apiKey = process.env.SAM_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("SAM_API_KEY environment variable is not set");
   }

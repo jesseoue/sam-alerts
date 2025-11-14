@@ -13,6 +13,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@ai-sdk/openai": "2.0.62",
     "@clerk/nextjs": "^6.9.3",
     "@hookform/resolvers": "^3.9.1",
     "@neondatabase/serverless": "^0.10.4",
@@ -27,6 +28,9 @@
     "@radix-ui/react-toast": "^1.2.2",
     "@radix-ui/react-tooltip": "1.2.8",
     "@react-email/components": "^0.0.27",
+    "@types/canvas-confetti": "1.9.0",
+    "ai": "5.0.87",
+    "canvas-confetti": "1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
@@ -34,6 +38,7 @@
     "lucide-react": "^0.468.0",
     "next": "^15.1.4",
     "react": "^19.0.0",
+    "react-confetti": "6.4.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.54.2",
     "resend": "^4.0.1",

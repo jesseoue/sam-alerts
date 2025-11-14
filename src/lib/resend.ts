@@ -44,7 +44,7 @@ export async function sendDigestEmail(
     const { DigestEmail } = await import("@/components/emails/DigestEmail");
 
     const { data, error } = await resend.emails.send({
-      from: "SAM Bid Alerts <alerts@sambid.app>",
+      from: "SAM Bid Alerts <no-reply@e.teampulse.ai>",
       to,
       subject: `New SAM.gov opportunities from your watchlists`,
       react: DigestEmail(props),
@@ -79,7 +79,7 @@ export async function sendImmediateAlertEmail(
     );
 
     const { data, error } = await resend.emails.send({
-      from: "SAM Bid Alerts <alerts@sambid.app>",
+      from: "SAM Bid Alerts <no-reply@e.teampulse.ai>",
       to,
       subject: `New opportunity: ${props.opportunity.title}`,
       react: ImmediateAlertEmail(props),

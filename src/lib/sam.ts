@@ -1,6 +1,6 @@
 import { opportunities, type Watchlist } from "@/db/schema";
 import { format } from "date-fns";
-import { SQL, and, eq, ilike, or } from "drizzle-orm";
+import { and, eq, ilike, or, SQL } from "drizzle-orm";
 
 // TypeScript interfaces for SAM.gov API response
 export interface SamPlaceOfPerformance {
@@ -37,38 +37,39 @@ export interface SamAward {
 export interface SamOpportunity {
   noticeId: string;
   title: string;
-  solicitationNumber?: string;
-  fullParentPathName?: string;
-  fullParentPathCode?: string;
+  solicitationNumber?: string | null;
+  fullParentPathName?: string | null;
+  fullParentPathCode?: string | null;
   postedDate: string;
   type: string;
-  baseType?: string;
-  archiveType?: string;
-  archiveDate?: string;
-  typeOfSetAsideDescription?: string;
-  typeOfSetAside?: string;
-  responseDeadLine?: string;
-  naicsCode?: string;
-  classificationCode?: string;
+  baseType?: string | null;
+  archiveType?: string | null;
+  archiveDate?: string | null;
+  typeOfSetAsideDescription?: string | null;
+  typeOfSetAside?: string | null;
+  responseDeadLine?: string | null;
+  naicsCode?: string | null;
+  naicsCodes?: string[];
+  classificationCode?: string | null;
   active: string;
-  award?: SamAward;
+  award?: SamAward | null;
   pointOfContact?: SamPointOfContact[];
-  description?: string;
-  organizationType?: string;
+  description?: string | null;
+  organizationType?: string | null;
   officeAddress?: {
     zipcode?: string;
     city?: string;
     countryCode?: string;
     state?: string;
-  };
-  placeOfPerformance?: SamPlaceOfPerformance;
-  additionalInfoLink?: string;
-  uiLink?: string;
+  } | null;
+  placeOfPerformance?: SamPlaceOfPerformance | null;
+  additionalInfoLink?: string | null;
+  uiLink?: string | null;
   links?: Array<{
     rel?: string;
     href?: string;
   }>;
-  resourceLinks?: string[];
+  resourceLinks?: string[] | null;
 }
 
 export interface SamApiResponse {

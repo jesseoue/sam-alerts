@@ -29,7 +29,7 @@ export const DigestEmail = ({ userName, orgName, items }: DigestEmailProps) => {
           <Heading style={h1}>SAM Bid Alerts</Heading>
           <Text style={text}>Hi {userName},</Text>
           <Text style={text}>
-            You have <strong>{totalOpportunities} new opportunities</strong>{" "}
+            You have <strong>{String(totalOpportunities)} new opportunities</strong>{" "}
             from your SAM.gov watchlists at {orgName}.
           </Text>
 
@@ -39,7 +39,7 @@ export const DigestEmail = ({ userName, orgName, items }: DigestEmailProps) => {
                 {item.watchlistName}
               </Heading>
               <Text style={subtext}>
-                {item.opportunities.length} new{" "}
+                {String(item.opportunities.length)} new{" "}
                 {item.opportunities.length === 1
                   ? "opportunity"
                   : "opportunities"}

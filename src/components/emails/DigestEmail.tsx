@@ -22,7 +22,7 @@ export const DigestEmail = ({ userName, orgName, items }: DigestEmailProps) => {
     <Html>
       <Head />
       <Preview>
-        You have {totalOpportunities} new federal contract opportunities
+        You have {String(totalOpportunities)} new federal contract opportunities
       </Preview>
       <Body style={main}>
         <Container style={container}>

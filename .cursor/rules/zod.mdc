@@ -1,0 +1,344 @@
+---
+title: Zod Schema Validation Best Practices
+version: 3.24.1
+description: Rules for Zod schema validation with TypeScript integration
+tags: [validation, typescript, schema]
+apply: intelligently
+---
+
+# Zod Rules
+
+## Schema Definition
+
+- **Import Zod**: Use `import { z } from 'zod'` or `import * as z from 'zod'`
+- **Define schemas before use**: Create schemas at module level
+- **Infer types**: Use `z.infer<typeof schema>` for TypeScript types
+- **Use descriptive names**: Name schemas clearly (e.g., `UserSchema`, `PostSchema`)
+
+```typescript
+// ✅ GOOD: Schema definition with type inference
+import { z } from 'zod';
+
+const UserSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1, 'Name is required'),
+  email: z.string().email('Invalid email'),
+  age: z.number().int().min(18, 'Must be 18+'),
+});
+
+type User = z.infer<typeof UserSchema>;
+```
+
+## Validation
+
+- **Use `.parse()`**: Throws error if validation fails
+- **Use `.safeParse()`**: Returns result object with success/error
+- **Use `.parseAsync()`**: For async validation (with refinements)
+- **Handle errors properly**: Catch ZodError and display messages
+
+```typescript
+// ✅ GOOD: Safe parsing with error handling
+const result = UserSchema.safeParse(data);
+
+if (!result.success) {
+  console.error(result.error.issues);
+  return;
+}
+
+const user = result.data; // Type-safe user data
+
+// ✅ GOOD: Parse with try/catch
+try {
+  const user = UserSchema.parse(data);
+} catch (error) {
+  if (error instanceof z.ZodError) {
+    console.error(error.errors);
+  }
+}
+```
+
+## Common Schemas
+
+- **Strings**: Use `.min()`, `.max()`, `.email()`, `.url()`, `.uuid()`
+- **Numbers**: Use `.int()`, `.positive()`, `.min()`, `.max()`
+- **Booleans**: Use `z.boolean()`
+- **Dates**: Use `z.date()` or `z.coerce.date()`
+
+```typescript
+// ✅ GOOD: Common schema patterns
+const CommonSchemas = {
+  email: z.string().email(),
+  password: z.string().min(8).regex(/[A-Z]/, 'Must contain uppercase'),
+  url: z.string().url(),
+  uuid: z.string().uuid(),
+  positiveInt: z.number().int().positive(),
+  date: z.coerce.date(),
+  enum: z.enum(['admin', 'user', 'guest']),
+};
+```
+
+## Optional and Nullable
+
+- **Use `.optional()`**: Field can be undefined or omitted
+- **Use `.nullable()`**: Field can be null
+- **Use `.nullish()`**: Field can be null or undefined
+- **Use `.default()`**: Provide default value
+
+```typescript
+// ✅ GOOD: Optional and nullable fields
+const Schema = z.object({
+  required: z.string(),
+  optional: z.string().optional(),
+  nullable: z.string().nullable(),
+  nullish: z.string().nullish(),
+  withDefault: z.string().default('default value'),
+});
+```
+
+## Object Schemas
+
+- **Use `z.object()`**: For object shapes
+- **Use `.strict()`**: Disallow unknown keys
+- **Use `.passthrough()`**: Allow unknown keys
+- **Use `.partial()`**: Make all fields optional
+- **Use `.pick()` and `.omit()`**: Select/exclude fields
+
+```typescript
+// ✅ GOOD: Object schema manipulation
+const UserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().email(),
+  password: z.string(),
+});
+
+const UserUpdateSchema = UserSchema.omit({
+  id: true,
+  password: true,
+}).partial();
+
+const UserPublicSchema = UserSchema.pick({ id: true, name: true });
+```
+
+## Array Schemas
+
+- **Use `z.array()`**: For array validation
+- **Use `.min()`, `.max()`, `.length()`**: Constrain array size
+- **Use `.nonempty()`**: Require at least one element
+
+```typescript
+// ✅ GOOD: Array validation
+const TagsSchema = z.array(z.string()).min(1).max(10);
+
+const UserListSchema = z.array(UserSchema).nonempty();
+
+const MatrixSchema = z.array(z.array(z.number()));
+```
+
+## Union and Discriminated Unions
+
+- **Use `z.union()`**: For type unions
+- **Use `z.discriminatedUnion()`**: For better type inference
+- **Use discriminator field**: Create clear discriminated unions
+
+```typescript
+// ✅ GOOD: Discriminated union
+const ResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('success'),
+    data: z.string(),
+  }),
+  z.object({
+    status: z.literal('error'),
+    error: z.string(),
+  }),
+]);
+
+type Result = z.infer<typeof ResultSchema>;
+// { status: 'success', data: string } | { status: 'error', error: string }
+```
+
+## Refinements and Transforms
+
+- **Use `.refine()`**: Custom validation logic
+- **Use `.transform()`**: Transform validated data
+- **Use `.superRefine()`**: Advanced refinements with multiple errors
+- **Chain refinements**: Apply multiple validation rules
+
+```typescript
+// ✅ GOOD: Refinement for password confirmation
+const SignUpSchema = z
+  .object({
+    email: z.string().email(),
+    password: z.string().min(8),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords must match',
+    path: ['confirmPassword'],
+  });
+
+// ✅ GOOD: Transform data
+const StringToNumber = z.string().transform((val) => parseInt(val, 10));
+
+const UserSchema = z.object({
+  name: z.string().transform((val) => val.trim().toLowerCase()),
+  age: z.string().transform((val) => parseInt(val, 10)),
+});
+```
+
+## Form Validation
+
+- **Integrate with React Hook Form**: Use `zodResolver`
+- **Provide clear error messages**: Use descriptive validation messages
+- **Validate on server**: Always validate server-side even with client validation
+
+```typescript
+// ✅ GOOD: Form validation schema
+const FormSchema = z.object({
+  username: z
+    .string()
+    .min(3, 'Username must be at least 3 characters')
+    .max(20, 'Username must be less than 20 characters')
+    .regex(
+      /^[a-zA-Z0-9_]+$/,
+      'Username can only contain letters, numbers, and underscores'
+    ),
+  email: z.string().email('Invalid email address'),
+  age: z
+    .number()
+    .int('Age must be an integer')
+    .min(18, 'Must be at least 18 years old')
+    .max(120, 'Invalid age'),
+});
+```
+
+## Server Action Validation
+
+- **Validate FormData**: Parse FormData in Server Actions
+- **Use Zod for validation**: Validate all server inputs
+- **Return validation errors**: Send errors back to client
+- **Handle errors gracefully**: Provide user-friendly error messages
+
+```typescript
+// ✅ GOOD: Server Action with Zod validation
+'use server';
+import { z } from 'zod';
+
+const CreatePostSchema = z.object({
+  title: z.string().min(1, 'Title is required'),
+  content: z.string().min(10, 'Content must be at least 10 characters'),
+});
+
+export async function createPost(formData: FormData) {
+  const data = {
+    title: formData.get('title'),
+    content: formData.get('content'),
+  };
+
+  const result = CreatePostSchema.safeParse(data);
+
+  if (!result.success) {
+    return {
+      success: false,
+      errors: result.error.flatten().fieldErrors,
+    };
+  }
+
+  // Create post with validated data
+  const post = await db.insert(posts).values(result.data);
+
+  return { success: true, post };
+}
+```
+
+## Error Handling
+
+- **Use `.flatten()`**: Flatten error structure
+- **Use `.format()`**: Format errors for display
+- **Access field errors**: Get errors for specific fields
+- **Custom error maps**: Customize error messages globally
+
+```typescript
+// ✅ GOOD: Error handling
+const result = UserSchema.safeParse(data);
+
+if (!result.success) {
+  const flatErrors = result.error.flatten();
+  console.log(flatErrors.fieldErrors.email); // ["Invalid email"]
+
+  // Or iterate over all errors
+  result.error.issues.forEach((issue) => {
+    console.log(`${issue.path.join('.')}: ${issue.message}`);
+  });
+}
+```
+
+## Coercion
+
+- **Use `z.coerce`**: Coerce types automatically
+- **Coerce strings to numbers**: `z.coerce.number()`
+- **Coerce strings to dates**: `z.coerce.date()`
+- **Coerce strings to booleans**: `z.coerce.boolean()`
+
+```typescript
+// ✅ GOOD: Type coercion
+const FormSchema = z.object({
+  age: z.coerce.number().int().positive(),
+  birthdate: z.coerce.date(),
+  newsletter: z.coerce.boolean(),
+});
+
+// Handles string inputs from forms
+FormSchema.parse({
+  age: '25', // Coerced to 25
+  birthdate: '2000-01-01', // Coerced to Date
+  newsletter: 'true', // Coerced to true
+});
+```
+
+## Best Practices
+
+- **Validate at boundaries**: Validate data at API/form boundaries
+- **Share schemas**: Reuse schemas across client and server
+- **Use discriminated unions**: Better type inference than regular unions
+- **Provide clear messages**: Write helpful error messages
+- **Don't over-validate**: Only validate what matters
+
+```typescript
+// ✅ GOOD: Shared schema pattern
+// schemas/user.ts
+export const UserSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1),
+  email: z.string().email(),
+});
+
+export const CreateUserSchema = UserSchema.omit({ id: true });
+export const UpdateUserSchema = CreateUserSchema.partial();
+
+export type User = z.infer<typeof UserSchema>;
+export type CreateUser = z.infer<typeof CreateUserSchema>;
+export type UpdateUser = z.infer<typeof UpdateUserSchema>;
+```
+
+## Performance
+
+- **Parse once**: Don't parse the same data multiple times
+- **Use `.safeParse()` for user input**: Avoid throwing errors in hot paths
+- **Cache schemas**: Define schemas at module level, not in functions
+- **Use `.passthrough()` carefully**: Can impact performance with large objects
+
+## Type Inference
+
+- **Use `z.infer`**: Get TypeScript type from schema
+- **Use `z.input` and `z.output`**: For schemas with transforms
+- **Export types**: Make schema types available for import
+
+```typescript
+// ✅ GOOD: Type inference with transforms
+const StringToNumberSchema = z.string().transform((val) => parseInt(val));
+
+type Input = z.input<typeof StringToNumberSchema>; // string
+type Output = z.output<typeof StringToNumberSchema>; // number
+```

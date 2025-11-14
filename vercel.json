@@ -1,0 +1,13 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/sam-ingest",
+      "schedule": "0 */1 * * *"
+    },
+    {
+      "path": "/api/cron/match-watchlists",
+      "schedule": "15 */1 * * *"
+    }
+  ]
+}
+

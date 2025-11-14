@@ -1,0 +1,244 @@
+---
+title: Drizzle ORM Best Practices
+version: 0.38.3
+description: Rules for Drizzle ORM schema definition, queries, and migrations
+tags: [drizzle, orm, database, sql]
+apply: intelligently
+---
+
+# Drizzle ORM Rules
+
+## Schema Definition
+
+- **Use database-specific imports**: Import from `drizzle-orm/pg-core`, `drizzle-orm/mysql-core`, or `drizzle-orm/sqlite-core`
+- **Define relations**: Use `relations()` function for relational queries
+- **Use proper column types**: Choose appropriate types for your database
+- **Add constraints**: Use `.primaryKey()`, `.notNull()`, `.default()`, etc.
+
+```typescript
+// ✅ GOOD: PostgreSQL schema with relations
+import { pgTable, serial, text, integer } from 'drizzle-orm/pg-core';
+import { relations } from 'drizzle-orm';
+
+export const users = pgTable('users', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+});
+
+export const posts = pgTable('posts', {
+  id: serial('id').primaryKey(),
+  title: text('title').notNull(),
+  content: text('content'),
+  authorId: integer('author_id').references(() => users.id),
+});
+
+export const usersRelations = relations(users, ({ many }) => ({
+  posts: many(posts),
+}));
+
+export const postsRelations = relations(posts, ({ one }) => ({
+  author: one(users, {
+    fields: [posts.authorId],
+    references: [users.id],
+  }),
+}));
+```
+
+## Database Initialization
+
+- **Initialize with schema**: Pass schema to `drizzle()` for relational queries
+- **Use connection pooling**: Configure proper connection settings
+- **Type the database**: Use TypeScript types for type-safe queries
+- **Handle connections**: Close connections properly in serverless environments
+
+```typescript
+// ✅ GOOD: Database initialization
+import { drizzle } from 'drizzle-orm/neon-serverless';
+import { neon } from '@neondatabase/serverless';
+import * as schema from './schema';
+
+const sql = neon(process.env.DATABASE_URL!);
+export const db = drizzle(sql, { schema });
+```
+
+## Queries
+
+- **Use relational queries**: Use `db.query` API for nested data
+- **Use SQL-like API**: Use `db.select()`, `db.insert()`, `db.update()`, `db.delete()`
+- **Type queries properly**: Let TypeScript infer types from schema
+- **Use prepared statements**: For frequently executed queries
+
+```typescript
+// ✅ GOOD: Relational query
+const usersWithPosts = await db.query.users.findMany({
+  with: {
+    posts: true,
+  },
+});
+
+// ✅ GOOD: SQL-like query
+const users = await db
+  .select()
+  .from(usersTable)
+  .where(eq(usersTable.email, 'user@example.com'))
+  .limit(10);
+```
+
+## Migrations
+
+- **Generate migrations**: Use `drizzle-kit generate` after schema changes
+- **Run migrations**: Use `drizzle-kit migrate` to apply migrations
+- **Review migrations**: Always review generated SQL before applying
+- **Version control**: Commit migration files to version control
+
+```typescript
+// ✅ GOOD: Drizzle config
+import { defineConfig } from 'drizzle-kit';
+
+export default defineConfig({
+  schema: './src/db/schema.ts',
+  out: './drizzle',
+  dialect: 'postgresql',
+  dbCredentials: {
+    url: process.env.DATABASE_URL!,
+  },
+});
+```
+
+## Schema Organization
+
+- **Single schema file**: For small projects, use one schema file
+- **Multi-file schemas**: For large projects, split into multiple files
+- **Export all tables**: Ensure all tables are exported for migrations
+- **Use barrel exports**: Create index file for clean imports
+
+```typescript
+// ✅ GOOD: Multi-file schema with barrel export
+// schema/users.ts
+export const users = pgTable('users', { ... });
+export const usersRelations = relations(users, { ... });
+
+// schema/posts.ts
+export const posts = pgTable('posts', { ... });
+export const postsRelations = relations(posts, { ... });
+
+// schema/index.ts
+export * from './users';
+export * from './posts';
+```
+
+## Type Safety
+
+- **Infer types from schema**: Use `typeof` to get table types
+- **Use schema types**: Import types from schema definitions
+- **Type query results**: Let TypeScript infer query result types
+- **Use `InferSelectModel` and `InferInsertModel`**: For explicit types
+
+```typescript
+// ✅ GOOD: Type inference
+import { InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import { users } from './schema';
+
+type User = InferSelectModel<typeof users>;
+type NewUser = InferInsertModel<typeof users>;
+
+function createUser(data: NewUser): Promise<User> {
+  return db
+    .insert(users)
+    .values(data)
+    .returning()
+    .then((rows) => rows[0]);
+}
+```
+
+## Transactions
+
+- **Use transactions**: Wrap multiple operations in transactions
+- **Handle errors**: Rollback on errors
+- **Use `db.transaction()`**: For transaction support
+
+```typescript
+// ✅ GOOD: Transaction usage
+await db.transaction(async (tx) => {
+  const user = await tx.insert(users).values({ name: 'John' }).returning();
+  await tx.insert(posts).values({
+    title: 'Post',
+    authorId: user[0].id,
+  });
+});
+```
+
+## Best Practices
+
+- **Index frequently queried columns**: Add indexes for performance
+- **Use foreign keys**: Define relationships properly
+- **Validate data**: Use Zod schemas for runtime validation
+- **Handle errors**: Wrap queries in try/catch blocks
+
+```typescript
+// ✅ GOOD: Indexed table
+export const users = pgTable(
+  'users',
+  {
+    id: serial('id').primaryKey(),
+    email: text('email').notNull().unique(),
+  },
+  (table) => ({
+    emailIdx: index('email_idx').on(table.email),
+  })
+);
+```
+
+## Server Actions Integration
+
+- **Use in Server Actions**: Drizzle works perfectly with Next.js Server Actions
+- **Validate input**: Use Zod before database operations
+- **Handle errors**: Return proper error responses
+- **Use transactions**: For multi-step operations
+
+```typescript
+// ✅ GOOD: Server Action with Drizzle
+'use server';
+import { db } from '@/db';
+import { users } from '@/db/schema';
+import { z } from 'zod';
+
+const userSchema = z.object({
+  name: z.string().min(1),
+  email: z.string().email(),
+});
+
+export async function createUser(formData: FormData) {
+  const data = userSchema.parse({
+    name: formData.get('name'),
+    email: formData.get('email'),
+  });
+
+  try {
+    const [user] = await db.insert(users).values(data).returning();
+    return { success: true, user };
+  } catch (error) {
+    return { success: false, error: 'Failed to create user' };
+  }
+}
+```
+
+## Performance
+
+- **Use prepared statements**: For repeated queries
+- **Limit results**: Always use `.limit()` for list queries
+- **Use select specific columns**: Select only needed columns
+- **Add indexes**: Index foreign keys and frequently queried columns
+
+```typescript
+// ✅ GOOD: Optimized query
+const users = await db
+  .select({
+    id: usersTable.id,
+    name: usersTable.name,
+  })
+  .from(usersTable)
+  .where(eq(usersTable.active, true))
+  .limit(20);
+```
